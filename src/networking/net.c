@@ -9,7 +9,9 @@ Made by smegasberla~
 
 #include "net.h"
 #include "../os-check.h"
+#include <sys/types.h>
 #include <unistdio.h>
+#include <unistd.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>  
@@ -29,7 +31,7 @@ int createSocket(void) {
     // The fd(file descriptor) is -1 when its a failure
     if (fd < 0) {
         
-        printf("The socket creation failed!");
+        printf("The socket creation failed!\n");
         return -1;   
         
     }
@@ -75,7 +77,7 @@ int socketBind(int fd, struct sockaddr_in* addr, int port) {
     // If result < 0 something happened and we return -1 (bind returned an error)
     if (result < 0) {
         
-        printf("Binding the socket with %i fd failed!", fd);
+        printf("Binding the socket with %i fd failed!\n", fd);
         return -1;
         
     }
@@ -102,7 +104,7 @@ int socketListen(int fd, int backlog) {
     // If result < 0 something bad happened, we return -1 with a explaining log
     if (result < 0) {
         
-        printf("Listening on the socket with fd %i failed!", fd);
+        printf("Listening on the socket with fd %i failed!\n", fd);
         return -1;
         
     }
@@ -133,7 +135,7 @@ int socketAccept(int server_fd, struct sockaddr *client_addr, socklen_t *addrlen
     // If result < 0, something went bad, we give a explaining log and return -1  
     if (result < 0) {
         
-        printf("Accepting on server socket with fd %i failed!", server_fd);
+        printf("Accepting on server socket with fd %i failed!\n", server_fd);
         return -1;
         
     }  
@@ -182,4 +184,101 @@ int socketOptions(int fd) {
     }
     
     return 0;
+}
+
+/*
+
+Socket sending implementation using syscalls
+Parameters: 
+  int client_fd -> file descriptor of the connected client socket
+  const char *buffer -> pointer to the data buffer to be sent
+  size_t length -> number of bytes to send
+  int flags -> transmission flags (typically 0)
+
+This function transmits data through the client socket file descriptor and returns the number of bytes successfully sent
+Returns -1 on errors when something bad happened
+
+*/
+
+ssize_t socketSend(int client_fd, const char *buffer, size_t length, int flags) {
+    
+    // Calling the send() syscall to send data to a 
+    ssize_t bytes = send(client_fd, buffer, length, flags);
+    
+    // If the number of bytes is -1 , something bad happened, we give log and return -1
+    if (bytes < 0) {
+        
+        printf("Failed to send data to client with fd %i!\n", client_fd);
+        return -1;
+        
+    }
+    
+    // Everyhting was successful, we return the number of bytes sent
+    return bytes;
+    
+}
+
+/*
+
+Socket receiving implementation using syscalls
+Parameters: 
+  int client_fd -> file descriptor of the connected client socket
+  char *buffer -> pointer to the destination buffer where incoming bytes are stored
+  size_t length -> maximum number of bytes to read (buffer size)
+  int flags -> reception flags (typically 0)
+
+Returns:
+  > 0 -> Number of bytes successfully read
+  == 0 -> Client closed the connection gracefully
+  -1 -> An error occurred
+
+*/
+
+ssize_t socketReceive(int client_fd, char *buffer, size_t length, int flags) {
+    
+    // Call the recv() syscall to receive data
+    ssize_t bytes = recv(client_fd, buffer, length, flags);
+      
+    // If bytes < 0, something bad happened, log + return -1
+    // Else If bytes == 0 the client disconnected, log + return 0
+    if (bytes < 0) {
+        
+        printf("Receiving data from client with fd %i failed!\n", client_fd);
+        return -1;
+        
+    } else if (bytes == 0) {
+        
+        printf("Client with fd %i disconnected.\n", client_fd);
+        return 0;
+        
+    }
+      
+    // Everything went as it should, we return the number of bytes received
+    return bytes;
+}
+
+/* 
+Socket closure implementation using system calls
+Parameters: 
+  int fd -> file descriptor or socket handle to close
+
+This function safely closes an active socket connection (using close() on POSIX or closesocket() on Windows) and returns 0 on success or -1 on error.
+*/
+
+int socketClose(int fd) {
+    
+    // Call the close() syscall
+    int result = close(fd);
+    
+    // If the result < 0 , an error occured, give log + return -1
+    if (result < 0) {
+        
+        printf("An error occured when closing socket with fd %i\n", fd);
+        return -1;
+        
+    }
+    
+    // Everything went correctly, we return 0
+    return 0;
+    
 }

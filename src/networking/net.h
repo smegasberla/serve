@@ -10,6 +10,7 @@ Made by smegasberla~
 #include "../os-check.h"
 #include <sys/socket.h>
 #include <netinet/in.h> 
+#include <sys/types.h>
 
 /*
     
@@ -72,4 +73,44 @@ This function sets socket options (specifically SO_REUSEADDR) to allow immediate
 */
 int socketOptions(int fd);
 
+/*
 
+Socket sending implementation using syscalls
+Parameters: 
+  int client_fd -> file descriptor of the connected client socket
+  const char *buffer -> pointer to the data buffer to be sent
+  size_t length -> number of bytes to send
+  int flags -> transmission flags (typically 0)
+
+This function transmits data through the client socket file descriptor and returns the number of bytes successfully sent
+Returns -1 on errors when something bad happened
+
+*/
+ssize_t socketSend(int client_fd, const char *buffer, size_t length, int flags);
+
+/*
+
+Socket receiving implementation using syscalls
+Parameters: 
+  int client_fd -> file descriptor of the connected client socket
+  char *buffer -> pointer to the destination buffer where incoming bytes are stored
+  size_t length -> maximum number of bytes to read (buffer size)
+  int flags -> reception flags (typically 0)
+
+Returns:
+  > 0 -> Number of bytes successfully read
+  == 0 -> Client closed the connection gracefully
+  -1 -> An error occurred
+
+*/
+ssize_t socketReceive(int client_fd, char *buffer, size_t length, int flags);
+
+/* 
+Socket closure implementation using system calls
+Parameters: 
+  int fd -> file descriptor or socket handle to close
+
+This function safely closes an active socket connection (using close() on POSIX or closesocket() on Windows) and returns 0 on success or -1 on error.
+*/
+
+int socketClose(int fd);
