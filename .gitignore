@@ -1,0 +1,10 @@
+build/
+bin/
+
+target/
+.crush/
+.chaser/
+.cache/
+
+compile_commands.json
+
