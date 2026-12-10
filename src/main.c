@@ -10,6 +10,7 @@ Made by smegasberla~
 
 #define _GNU_SOURCE
 
+#include <stdlib.h>
 #include <netinet/in.h>
 #include <stdio.h>
 #include <string.h>
@@ -20,6 +21,7 @@ Made by smegasberla~
 #include <memory.h>
 #include <string.h>
 #include <stddef.h>
+#include <errno.h>
 
 int main(int argc, char *argv[]) {
   
@@ -114,7 +116,7 @@ int main(int argc, char *argv[]) {
         
         if (bind_rel < 0) {
           
-         return -1;
+          return -1;
           
         }
         
@@ -141,7 +143,7 @@ int main(int argc, char *argv[]) {
           int client_fd = socketAccept(fd, (struct sockaddr *)&client_addr, &client_len);
           
           if (client_fd < 0) {
-              continue; // If accept failed, just skip to the next iteration
+            continue; // If accept failed, just skip to the next iteration
           }
           
           printf("Accepted a new client connection! (fd: %i)\n", client_fd);
@@ -154,16 +156,22 @@ int main(int argc, char *argv[]) {
           
           char chunk[4096];
           
-          while (1) {
-              ssize_t bytes = socketReceive(client_fd, chunk,4096 , 0);
-          
-              if (bytes == 0) {
-                  break;
+          while (true) {
+            // We receive the bytes into the chunk array
+            ssize_t bytes = socketReceive(client_fd, chunk, 4096, 0);
+            
+            // If the bytes are 0 we break, if less than 0 the function returned an error, we return -1
+            if (bytes == 0) {
+              break;
+            }
+            if (bytes < 0) {
+              if (errno == EINTR) {
+                continue;
               }
-              if (bytes < 0) {
-                  return -1;
-              }
+              return -1;
+            }
           
+              // We push the raw bytes into the buf array
               dyn_array_push_bytes(buf, chunk, bytes);
           
               void *marker = memmem(buf->array,buf->size , "\r\n\r\n", 4);
@@ -186,24 +194,109 @@ int main(int argc, char *argv[]) {
                   socketSend(client_fd, bad_request_response, strlen(bad_request_response), 0);
                   
                   socketClose(client_fd);
+                  free(buf->array);
                   free(buf);
+                  
+                  continue;
+                  
                       
                 }
                 
-                // Other headers parsing here
-                int pos = 0;
-                while (pos > header_len) {
+                // Creating a dynamic arry containing all the headers
+                DynArray *headers = dyn_array_new();
+                
+                // Parsing all the other headers
+                size_t pos = req_len - header_len;
+                while (pos < header_len) {
                   
+                  // Getting the end of the header line
+                  void *line_end = memmem((char *)buf->array + pos, header_len - pos, "\r\n", 2);
+                  if (line_end == NULL) {
+                    
+                    const char *bad_request_response =
+                    "HTTP/1.1 400 Bad Request\r\n"
+                    "Content-Length: 0\r\n"
+                    "Connection: close\r\n"
+                    "\r\n";
                   
+                    socketSend(client_fd, bad_request_response, strlen(bad_request_response), 0);
+                    
+                    socketClose(client_fd);
+                    free(buf->array);
+                    free(buf);
+                    
+                    continue;
+                    
+                  }
+                  
+                  // Parsing the header
+                  http_header *header = parse_header((char *)buf->array + pos, (size_t)(((char *)line_end - (char *)(buf->array + pos))));
+                  
+                  // If the header returns null we return a 400 Bad Request status code
+                  if (header == NULL) {
+                    
+                    const char *bad_request_response =
+                    "HTTP/1.1 400 Bad Request\r\n"
+                    "Content-Length: 0\r\n"
+                    "Connection: close\r\n"
+                    "\r\n";
+                  
+                    socketSend(client_fd, bad_request_response, strlen(bad_request_response), 0);
+                    
+                    socketClose(client_fd);
+                    free(buf->array);
+                    free(buf);
+                    
+                    break;
+                    
+                  }
+                  
+                  // Push the header to the dynamic array
+                  dyn_array_push(headers, header);
+                  
+                  // Getting the end of the line offset and updating the position correctly
+                  size_t line_end_offset = (size_t)(((char *)line_end - (char *)buf->array));
+                  pos = line_end_offset + 2;
                   
                 }
+                
+                for(size_t i = 0; i < headers->size; i++) {
+                  
+                  void *ele = dyn_array_get(headers, i);
+                  http_header *elem = (http_header *)ele;
+                  
+                  free(elem->key);
+                  free(elem->value);
+                  
+                  free(elem);
+                  
+                }
+                
+                free(req_line->method);
+                free(req_line->path);
+                free(req_line->version);
+                free(req_line);
+                
+                free(buf->array);
+                free(buf);
+                
+                dyn_array_free(headers);
+                
+                const char *success_request_response =
+                    "HTTP/1.1 200 Success\r\n"
+                    "Content-Length: 0\r\n"
+                    "Connection: close\r\n"
+                    "\r\n";
+                  
+                socketSend(client_fd, success_request_response, strlen(success_request_response), 0);
+                
+                socketClose(client_fd);
+                break;
                   
               }
               // otherwise: loop back around, read more
           }
           
-          
-          socketClose(client_fd);
           
         }
        

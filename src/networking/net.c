@@ -9,12 +9,15 @@ Made by smegasberla~
 
 #include "net.h"
 #include "../os-check.h"
+#include <errno.h>
 #include <sys/types.h>
 #include <unistdio.h>
 #include <unistd.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
-#include <arpa/inet.h>  
+#include <arpa/inet.h>
+#include <errno.h> 
+#include <string.h>
 
 int createSocket(void) {
     
@@ -238,12 +241,14 @@ ssize_t socketReceive(int client_fd, char *buffer, size_t length, int flags) {
     
     // Call the recv() syscall to receive data
     ssize_t bytes = recv(client_fd, buffer, length, flags);
+    int saved_errno = errno;
       
     // If bytes < 0, something bad happened, log + return -1
     // Else If bytes == 0 the client disconnected, log + return 0
     if (bytes < 0) {
         
         printf("Receiving data from client with fd %i failed!\n", client_fd);
+        errno = saved_errno;
         return -1;
         
     } else if (bytes == 0) {

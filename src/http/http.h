@@ -11,9 +11,6 @@ Made by smegasberla~
 typedef struct {
     char *key;
     char *value;
-    char *method;
-    char *path;
-    char *version; 
 } http_header;
 
 typedef struct {
